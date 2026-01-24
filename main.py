@@ -1,3 +1,5 @@
+from statistics import multimode
+
 import pygame
 import sys
 import os
@@ -5,6 +7,7 @@ import json
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
 from system.player import Player
+from system.client import Client
 pygame.init()
 
 info = pygame.display.Info()
@@ -12,10 +15,11 @@ WIDTH, HEIGHT = info.current_w, info.current_h
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.NOFRAME)
 pygame.display.set_caption("DomE")
 ico = pygame.image.load('assets/logo_dome.ico')
-PRESETS_FILE = "presets/presets.json"
+PRESETS_FILE = "json/presets.json"
 DEFAULT_DIR   = os.path.expanduser("~")
 pygame.display.set_icon(ico)
 font = pygame.font.Font(None, 50)
+font1 = pygame.font.Font(None, 30)
 clock = pygame.time.Clock()
 GRAVITY = 0.7
 spawn_points = {
@@ -23,8 +27,29 @@ spawn_points = {
     "Гора": [(3, 0), (1124, 807)],
 }
 
+
+def draw_nick(screen, font, nick, rect, color=(255, 255, 255), bg_color=None, padding=5):
+    """Рисует ник над квадратом"""
+    text_surface = font.render(nick, True, color)
+    text_rect = text_surface.get_rect()
+
+    text_rect.centerx = rect.centerx
+
+    text_rect.bottom = rect.top - padding
+
+    if bg_color:
+        bg_rect = pygame.Rect(
+            text_rect.x - 2,
+            text_rect.y - 2,
+            text_rect.width + 4,
+            text_rect.height + 4
+        )
+        pygame.draw.rect(screen, bg_color, bg_rect)
+
+    screen.blit(text_surface, text_rect)
+
 def load_presets() -> dict:
-    """Возвращает словарь {имя: [путь1, путь2]}"""
+    """Возвращает словарь {имя: [путь1, путь2, путь3, путь4]}"""
     if not os.path.exists(PRESETS_FILE):
         return {}
     with open(PRESETS_FILE, "r", encoding="utf-8") as f:
@@ -78,11 +103,15 @@ def start_room(event=None):
 def on_select_preset(event=None):
     name = preset_combo.get()
     paths = presets.get(name, [])
-    if len(paths) >= 2:
+    if len(paths) >= 4:
         entry_image_path1.delete(0, tk.END)
         entry_image_path1.insert(0, paths[0])
         entry_image_path2.delete(0, tk.END)
         entry_image_path2.insert(0, paths[1])
+        entry_host.delete(0, tk.END)
+        entry_host.insert(0, paths[2])
+        entry_port.delete(0, tk.END)
+        entry_port.insert(0, paths[3])
 
 def on_save_preset():
     name = preset_name_var.get().strip()
@@ -92,15 +121,21 @@ def on_save_preset():
 
     p1 = entry_image_path1.get().strip()
     p2 = entry_image_path2.get().strip()
+    host = entry_host.get().strip()
+    port = entry_port.get().strip()
 
     if not (p1 and p2):
         messagebox.showerror("Ошибка", "Оба поля изображения должны быть заполнены.")
         return
 
-    presets[name] = [p1, p2]
+    if not (host and port):
+        messagebox.showerror("Ошибка", "Должен быть заполнен и хост и порт.")
+        return
+
+    presets[name] = [p1, p2, host, port]
     save_presets(presets)
     populate_preset_combo(preset_combo, presets)
-    preset_name_var.set("")           
+    preset_name_var.set("")
     messagebox.showinfo("Успех", f"Пресет «{name}» сохранён.")
 
 def on_start():
@@ -110,24 +145,10 @@ def on_start():
     root.destroy()
     main()
 
-def load_level(image_pat):
-    img = pygame.image.load(image_pat).convert_alpha()
+def load_level(image_path):
+    img = pygame.image.load(image_path).convert_alpha()
     level_mask = pygame.mask.from_surface(img)
     return level_mask
-
-def drb(screen, alpha=100):
-    width, height = screen.get_size()
-    border_thickness = 30
-    rect = pygame.Rect(
-        border_thickness,
-        border_thickness,
-        width - 2 * border_thickness,
-        height - 2 * border_thickness
-    )
-    border_surface = pygame.Surface((width, height), pygame.SRCALPHA)
-    color = (255, 0, 0, alpha * 2.55)
-    pygame.draw.rect(border_surface, color, rect)
-    screen.blit(border_surface, (0, 0))
 
 def main():
     print("Запущено со скинами:")
@@ -150,6 +171,10 @@ def main():
     text = font.render("E - продолжить. TAB - выход.", True, (255, 255, 255))
     NoPl_vb = None
     d = False
+
+    if multiplayer:
+        client = Client(host, int(port))
+        client.connect()
 
     running = True
     stop = False
@@ -215,52 +240,31 @@ def main():
             else:
                 NoPl_vb = 0
 
-            collision_point = pygame.sprite.collide_mask(player1, player2)
-            if collision_point:
-
-                dx = player1.rect.centerx - player2.rect.centerx
-                if dx == 0:
-                    dx = 1
-                h_dir = dx / abs(dx)
-                push_dist = 5
-
-                new_rect1_h = player1.rect.move(h_dir * push_dist, 0)
-                if not level_mask.overlap(player1.mask, new_rect1_h.topleft):
-                    player1.rect.x += int(h_dir * push_dist)
-
-                new_rect2_h = player2.rect.move(-h_dir * push_dist, 0)
-                if not level_mask.overlap(player2.mask, new_rect2_h.topleft):
-                    player2.rect.x -= int(h_dir * push_dist)
-
-                dy = player1.rect.centery - player2.rect.centery
-                if dy == 0:
-                    dy = 1
-                v_dir = dy / abs(dy)
-
-                new_rect1_v = player1.rect.move(0, v_dir * push_dist)
-                if not level_mask.overlap(player1.mask, new_rect1_v.topleft):
-                    player1.rect.y += int(v_dir * push_dist)
-
-                new_rect2_v = player2.rect.move(0, -v_dir * push_dist)
-                if not level_mask.overlap(player2.mask, new_rect2_v.topleft):
-                    player2.rect.y -= int(v_dir * push_dist)
-
-                player1.vel.x = 0
-                player1.vel.y = 0
-                player2.vel.x = 0
-                player2.vel.y = 0
-
-            drb(screen, player1.health)
             screen.fill((100, 100, 100))
             screen.blit(level_img, (0, 0))
 
-            if NoPl_vb == 1:
-                screen.blit(player1.image, player1.rect)
-            elif NoPl_vb == 2:
-                screen.blit(player2.image, player2.rect)
+            if multiplayer:
+                with open('json/input_info.json') as f:
+                    data = json.load(f)
+                nick = data.keys()
+                if NoPl_vb == 1:
+                    screen.blit(player1.image, player1.rect)
+                elif NoPl_vb == 2:
+                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                else:
+                    screen.blit(player1.image, player1.rect)
+                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
             else:
-                screen.blit(player1.image, player1.rect)
-                screen.blit(player2.image, player2.rect)
+                if NoPl_vb == 1:
+                    screen.blit(player1.image, player1.rect)
+                elif NoPl_vb == 2:
+                    screen.blit(player2.image, player2.rect)
+                else:
+                    screen.blit(player1.image, player1.rect)
+                    screen.blit(player2.image, player2.rect)
+
+            draw_nick(screen, font1, name, player1.rect)
+
 
             pygame.display.flip()
 
@@ -284,12 +288,30 @@ def main():
                 running = True
                 stop = False
 
-            drb(screen, player1.health)
 
             screen.fill((60, 60, 60))
             screen.blit(level_img, (0, 0))
-            screen.blit(player1.image, player1.rect)
-            screen.blit(player2.image, player2.rect)
+            if multiplayer:
+                with open('json/input_info.json') as f:
+                    data = json.load(f)
+                nick = data.keys()
+                if NoPl_vb == 1:
+                    screen.blit(player1.image, player1.rect)
+                elif NoPl_vb == 2:
+                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                else:
+                    screen.blit(player1.image, player1.rect)
+                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+            else:
+                if NoPl_vb == 1:
+                    screen.blit(player1.image, player1.rect)
+                elif NoPl_vb == 2:
+                    screen.blit(player2.image, player2.rect)
+                else:
+                    screen.blit(player1.image, player1.rect)
+                    screen.blit(player2.image, player2.rect)
+
+            draw_nick(screen, font1, name, player1.rect)
             screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT - 100))
             pygame.display.flip()
 
@@ -302,39 +324,40 @@ if __name__ == '__main__':
 
     root = tk.Tk()
     root.title("Запуск DomE 0.1")
-    root.resizable(False, False)
+    root.geometry("650x400")
 
-    # ----- Поля для выбора изображений -----
+    serv = tk.BooleanVar(value=False)
+
     btn_browse1 = tk.Button(root, text="Выбор скина для игрока 1",
                             command=lambda: select_image(entry_image_path1))
-    btn_browse1.pack(padx=10, pady=(10, 0))
+    btn_browse1.grid(row=0, column=0, padx=0, pady=10)
 
     entry_image_path1 = tk.Entry(root, width=60)
-    entry_image_path1.pack(padx=10, pady=5)
+    entry_image_path1.grid(row=5, column=0, padx=0, pady=10)
 
     btn_browse2 = tk.Button(root, text="Выбор скина для игрока 2",
                             command=lambda: select_image(entry_image_path2))
-    btn_browse2.pack(padx=10, pady=(10, 0))
+    btn_browse2.grid(row=10, column=0, padx=0, pady=10)
 
     entry_image_path2 = tk.Entry(root, width=60)
-    entry_image_path2.pack(padx=10, pady=5)
+    entry_image_path2.grid(row=15, column=0, padx=0, pady=10)
 
     presets = load_presets()
 
     preset_frame = ttk.LabelFrame(root, text="Пресеты")
-    preset_frame.pack(fill="x", padx=10, pady=(15, 0))
+    preset_frame.grid(row=20, column=0, padx=10, pady=10)
 
     preset_combo = ttk.Combobox(preset_frame, state="readonly")
     populate_preset_combo(preset_combo, presets)
     preset_combo.bind("<<ComboboxSelected>>", on_select_preset)
-    preset_combo.grid(row=0, column=0, padx=5, pady=5, sticky="ew")
+    preset_combo.grid(row=20, column=0, padx=5, pady=5, sticky="ew")
 
     preset_name_var = tk.StringVar()
     entry_new_preset = ttk.Entry(preset_frame, textvariable=preset_name_var, width=20)
-    entry_new_preset.grid(row=0, column=1, padx=5, pady=5)
+    entry_new_preset.grid(row=20, column=1, padx=5, pady=5)
 
-    room_label = ttk.Label(root, text="Выберите стартовую комнату:")
-    room_label.pack(padx=10, pady=(15, 0))
+    room_label = ttk.Label(root, text="Выберите стартовую комнату:", font=("Arial", 10))
+    room_label.grid(row=30, column=0, padx=10, pady=10, sticky='w')
 
     room_combo = ttk.Combobox(
         root,
@@ -342,21 +365,60 @@ if __name__ == '__main__':
         values=list(spawn_points.keys())
     )
     room_combo.bind("<<ComboboxSelected>>", start_room)
-    room_combo.pack(padx=10, pady=5)
+    room_combo.grid(row=30, column=0, padx=90, pady=10, sticky='e')
 
     btn_save_preset = ttk.Button(preset_frame, text="Сохранить пресет", command=on_save_preset)
-    btn_save_preset.grid(row=0, column=2, padx=5, pady=5)
+    btn_save_preset.grid(row=20, column=2, padx=5, pady=5)
 
-    btn_start = tk.Button(root, text="Запуск", width=20, command=lambda: on_start())
-    btn_start.pack(padx=10, pady=(15, 10))
+    checkbox = tk.Checkbutton(
+        root,
+        text="Сетевая игра",
+        variable=serv,
+        font=("Arial", 12)
+    )
+    checkbox.grid(row=0, column=1, padx=10, pady=10)
+
+    label_host = tk.Label(root, text="Хост (по умолчанию localhost)", font=("Arial", 12))
+    label_host.grid(row=5, column=1, padx=0, pady=0, sticky='w')
+
+    entry_host = tk.Entry(root, width=23, font=("Arial", 12))
+    entry_host.grid(row=10, column=1, padx=0, pady=0, sticky='w')
+
+    label_port = tk.Label(root, text="Порт (по умолчанию 12345)", font=("Arial", 12))
+    label_port.grid(row=15, column=1, padx=0, pady=0, sticky='w')
+
+    entry_port = tk.Entry(root, width=23, font=("Arial", 12))
+    entry_port.grid(row=20, column=1, padx=0, pady=0, sticky='w')
+
+    label_name = tk.Label(root, text="Имя (обязательно)", font=("Arial", 12))
+    label_name.grid(row=25, column=1, padx=0, pady=0, sticky='w')
+
+    entry_name = tk.Entry(root, width=23, font=("Arial", 12))
+    entry_name.grid(row=30, column=1, padx=0, pady=0, sticky='w')
+
+    btn_start = tk.Button(root, text="Запуск", width=20, height=1, font=("Arial", 20), command=lambda: on_start())
+    btn_start.grid(row=50, column=0, padx=10, pady=10)
 
     def on_start():
-        global image_path1, image_path2
+        global image_path1, image_path2, host, port, multiplayer, name
         image_path1 = entry_image_path1.get().strip()
         image_path2 = entry_image_path2.get().strip()
+        host = entry_host.get()
+        port = entry_port.get()
+        multiplayer = serv.get()
+        name = entry_name.get()
+        room = room_combo.get()
 
         if not (image_path1 and image_path2):
             messagebox.showerror("Ошибка", "Выберите изображения для обоих игроков.")
+            return
+
+        if not room:
+            messagebox.showerror("Ошибка", "Выберите стартовую локацию.")
+            return
+
+        if not name:
+            messagebox.showerror("Ошибка", "Введите имя.")
             return
 
         root.destroy()

@@ -69,7 +69,7 @@ class Player(pygame.sprite.Sprite):
         elif key == self.e:
             self.size_state = 0
 
-    def move_and_collide(self, level_mask, level_surface, keys):
+    def move_and_collide(self, level_mask):
         step_x = 1 if self.vel.x > 0 else -1 if self.vel.x < 0 else 0
         self.can_wall_jump = False
 
@@ -147,7 +147,7 @@ class Player(pygame.sprite.Sprite):
             self.vel.x = target_vel_x
 
         self.vel.y += self.gravity
-        self.move_and_collide(level_mask, level_surface, keys)
+        self.move_and_collide(level_mask)
 
         if keys[self.space]:
             if self.on_ground:
@@ -156,17 +156,6 @@ class Player(pygame.sprite.Sprite):
                 self.vel.y = -self.jump_power
                 self.vel.x = self.wall_jump_dir * self.speed * 1.5
                 self.wall_jump_timer = self.wall_jump_timer_max
-
-        # Проверка падения с высоты
-        if not self.on_ground:
-            self.fall_height += abs(self.vel.y)
-        else:
-            if self.fall_height > 20:
-                damage = max(0, (self.fall_height - 20) // 1 * 2)
-                self.health -= damage
-                if self.health < 0:
-                    self.health = 0
-            self.fall_height = 0
 
         image1 = pygame.transform.scale(self.original_image, new_size)
         if self.last_direction == -1:
