@@ -272,11 +272,12 @@ def main():
                             screen.blit(player1.image, player1.rect)
                     except KeyError:
                         pass
+
+            draw_nick(screen, font1, name, player1.rect)
             else:
                 screen.blit(player2.image, player2.rect)
 
             screen.blit(player1.image, player1.rect)
-            draw_nick(screen, font1, name, player1.rect)
 
             pygame.display.flip()
 
@@ -316,11 +317,12 @@ def main():
                             screen.blit(player1.image, player1.rect)
                     except KeyError:
                         pass
+
+                draw_nick(screen, font1, name, player1.rect)
             else:
                 screen.blit(player2.image, player2.rect)
 
             screen.blit(player1.image, player1.rect)
-            draw_nick(screen, font1, name, player1.rect)
 
             screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT - 100))
             pygame.display.flip()
@@ -434,5 +436,6 @@ if __name__ == '__main__':
 
         root.destroy()
         main()
+
 
     root.mainloop()
