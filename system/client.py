@@ -36,9 +36,6 @@ class Client:
         receive_thread.daemon = True
         receive_thread.start()
 
-    def disconnect(self):
-        self.sock.close()
-
     def send_to_server(self, json_path):
         with open(json_path, 'rb') as f:
             json_data = f.read()

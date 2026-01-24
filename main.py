@@ -116,8 +116,6 @@ def start_room(event=None):
     room_id  = list(spawn_points[selected][0])
     coords   = list(spawn_points[selected][1])
 
-    print(f"Комната {room_id}: {coords}")
-
 def on_select_preset(event=None):
     name1 = preset_combo.get()
     paths = presets.get(name1, [])
@@ -169,10 +167,7 @@ def load_level(image_path):
     return level_mask
 
 def main():
-    global client, output
-    print("Запущено со скинами:")
-    print(f"Игрок 1: {image_path1}")
-    print(f"Игрок 2: {image_path2}")
+    global client, output, multiplayer
     player1 = Player(coords, image_path1)
     player2 = Player(coords, image_path2,
         A=pygame.K_KP4,
@@ -191,7 +186,10 @@ def main():
 
     if multiplayer:
         client = Client(host, int(port))
-        client.connect()
+        try:
+            client.connect()
+        except ConnectionRefusedError:
+            multiplayer = False
 
     running = True
     stop = False
@@ -224,7 +222,6 @@ def main():
                     level_img = pygame.image.load(f'assets/bg/{new_room}_bg.png').convert_alpha()
                     player2.rect.topleft = player1.rect.topleft
                 except FileNotFoundError:
-                    print(f"Комната {new_room} не найдена")
                     running = False
                     stop = True
 
@@ -237,7 +234,6 @@ def main():
                         level_img = pygame.image.load(f'assets/bg/{new_room}_bg.png').convert_alpha()
                         player2.rect.topleft = player1.rect.topleft
                     except FileNotFoundError:
-                        print(f"Комната {new_room} не найдена")
                         running = False
                         stop = True
 
@@ -259,7 +255,11 @@ def main():
                 }
                 with open('json/output_info.json', 'w', encoding='utf-8') as f:
                     json.dump(output, f, indent=4, ensure_ascii=False)
-                client.send_to_server('json/output_info.json')
+                try:
+                    client.send_to_server('json/output_info.json')
+                except ConnectionResetError:
+                    running = False
+                    stop = True
                 data = load_json('json/input_info.json', {"nicks": {}})
 
                 for nick in data.keys():
@@ -273,7 +273,7 @@ def main():
                     except KeyError:
                         pass
 
-            draw_nick(screen, font1, name, player1.rect)
+                draw_nick(screen, font1, name, player1.rect)
             else:
                 screen.blit(player2.image, player2.rect)
 
@@ -327,7 +327,6 @@ def main():
             screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT - 100))
             pygame.display.flip()
 
-    client.disconnect()
     pygame.quit()
     sys.exit()
 
@@ -436,6 +435,5 @@ if __name__ == '__main__':
 
         root.destroy()
         main()
-
 
     root.mainloop()
