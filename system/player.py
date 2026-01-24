@@ -173,7 +173,6 @@ class Player(pygame.sprite.Sprite):
 
         if self.rect.x > info.current_w:
             new_room_x += 1
-            print(new_room_x)
         elif self.rect.x < 0:
             new_room_x -= 1
         elif self.rect.y > info.current_h:

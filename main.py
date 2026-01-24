@@ -1,5 +1,3 @@
-from statistics import multimode
-
 import pygame
 import sys
 import os
@@ -27,6 +25,27 @@ spawn_points = {
     "Гора": [(3, 0), (1124, 807)],
 }
 
+def load_json(filename, default):
+    """Возвращает данные или default, создает файл если нужно"""
+    # Проверяем ДО открытия
+    if not os.path.exists(filename) or os.path.getsize(filename) == 0:
+        data = default.copy()
+        os.makedirs(os.path.dirname(filename) or '.', exist_ok=True)
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+        print(f"📝 Создан {filename}")
+        return data
+
+    try:
+        with open(filename, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
+    except json.JSONDecodeError:
+        print(f"🔧 Исправлен поврежденный {filename}")
+        data = default.copy()
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+        return data
 
 def draw_nick(screen, font, nick, rect, color=(255, 255, 255), bg_color=None, padding=5):
     """Рисует ник над квадратом"""
@@ -101,8 +120,8 @@ def start_room(event=None):
     print(f"Комната {room_id}: {coords}")
 
 def on_select_preset(event=None):
-    name = preset_combo.get()
-    paths = presets.get(name, [])
+    name1 = preset_combo.get()
+    paths = presets.get(name1, [])
     if len(paths) >= 4:
         entry_image_path1.delete(0, tk.END)
         entry_image_path1.insert(0, paths[0])
@@ -114,29 +133,29 @@ def on_select_preset(event=None):
         entry_port.insert(0, paths[3])
 
 def on_save_preset():
-    name = preset_name_var.get().strip()
-    if not name:
+    name1 = preset_name_var.get().strip()
+    if not name1:
         messagebox.showerror("Ошибка", "Введите имя пресета.")
         return
 
     p1 = entry_image_path1.get().strip()
     p2 = entry_image_path2.get().strip()
-    host = entry_host.get().strip()
-    port = entry_port.get().strip()
+    host1 = entry_host.get().strip()
+    port1 = entry_port.get().strip()
 
     if not (p1 and p2):
         messagebox.showerror("Ошибка", "Оба поля изображения должны быть заполнены.")
         return
 
-    if not (host and port):
+    if not (host1 and port1):
         messagebox.showerror("Ошибка", "Должен быть заполнен и хост и порт.")
         return
 
-    presets[name] = [p1, p2, host, port]
+    presets[name1] = [p1, p2, host1, port1]
     save_presets(presets)
     populate_preset_combo(preset_combo, presets)
     preset_name_var.set("")
-    messagebox.showinfo("Успех", f"Пресет «{name}» сохранён.")
+    messagebox.showinfo("Успех", f"Пресет «{name1}» сохранён.")
 
 def on_start():
     global image_path1, image_path2
@@ -151,6 +170,7 @@ def load_level(image_path):
     return level_mask
 
 def main():
+    global client, output
     print("Запущено со скинами:")
     print(f"Игрок 1: {image_path1}")
     print(f"Игрок 2: {image_path2}")
@@ -169,6 +189,7 @@ def main():
     level_mask = load_level(f'assets/hb/{room}.png')
     level_img = pygame.image.load(f'assets/bg/{room}_bg.png').convert_alpha()
     text = font.render("E - продолжить. TAB - выход.", True, (255, 255, 255))
+
     NoPl_vb = None
     d = False
 
@@ -192,7 +213,7 @@ def main():
                     if event.key == pygame.K_q:
                         player1.xy()
                         player2.xy()
-                    if event.key == pygame.K_r:
+                    if event.key == pygame.K_F1:
                         if d:
                             d = False
                         else:
@@ -244,16 +265,38 @@ def main():
             screen.blit(level_img, (0, 0))
 
             if multiplayer:
-                with open('json/input_info.json') as f:
-                    data = json.load(f)
-                nick = data.keys()
-                if NoPl_vb == 1:
-                    screen.blit(player1.image, player1.rect)
-                elif NoPl_vb == 2:
-                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                else:
-                    screen.blit(player1.image, player1.rect)
-                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                output = {
+                    f"{name}": {
+                        "x": player1.rect.x,
+                        "y": player1.rect.y,
+                        "pl": player1.size_state,
+                        "rot": player1.last_direction,
+                        "room": int(f"{room_x}{room_y}")
+                    }
+                }
+                with open('json/output_info.json', 'w', encoding='utf-8') as f:
+                    json.dump(output, f, indent=4, ensure_ascii=False)
+                client.send_to_server('json/output_info.json')
+                data = load_json('json/input_info.json', {"nicks": {}})
+
+                for nick in data.keys():
+                    try:
+                        if data[nick]["room"] == output[name]["room"]:
+                            rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], 30, 30)
+                            if NoPl_vb == 1:
+                                screen.blit(player1.image, player1.rect)
+                            elif NoPl_vb == 2:
+                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                                draw_nick(screen, font1, nick, rect2)
+                            else:
+                                screen.blit(player1.image, player1.rect)
+                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                                draw_nick(screen, font1, nick, rect2)
+                        else:
+                            if NoPl_vb != 2:
+                                screen.blit(player1.image, player1.rect)
+                    except KeyError:
+                        pass
             else:
                 if NoPl_vb == 1:
                     screen.blit(player1.image, player1.rect)
@@ -263,8 +306,8 @@ def main():
                     screen.blit(player1.image, player1.rect)
                     screen.blit(player2.image, player2.rect)
 
-            draw_nick(screen, font1, name, player1.rect)
-
+            if NoPl_vb != 2:
+                draw_nick(screen, font1, name, player1.rect)
 
             pygame.display.flip()
 
@@ -292,16 +335,26 @@ def main():
             screen.fill((60, 60, 60))
             screen.blit(level_img, (0, 0))
             if multiplayer:
-                with open('json/input_info.json') as f:
-                    data = json.load(f)
-                nick = data.keys()
-                if NoPl_vb == 1:
-                    screen.blit(player1.image, player1.rect)
-                elif NoPl_vb == 2:
-                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                else:
-                    screen.blit(player1.image, player1.rect)
-                    screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                data = load_json('json/input_info.json', {"nicks": {}})
+
+                for nick in data.keys():
+                    try:
+                        if data[nick]["room"] == output[name]["room"]:
+                            rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], 30, 30)
+                            if NoPl_vb == 1:
+                                screen.blit(player1.image, player1.rect)
+                            elif NoPl_vb == 2:
+                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                                draw_nick(screen, font1, nick, rect2)
+                            else:
+                                screen.blit(player1.image, player1.rect)
+                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                                draw_nick(screen, font1, nick, rect2)
+                        else:
+                            if NoPl_vb != 2:
+                                screen.blit(player1.image, player1.rect)
+                    except KeyError:
+                        pass
             else:
                 if NoPl_vb == 1:
                     screen.blit(player1.image, player1.rect)
@@ -311,10 +364,13 @@ def main():
                     screen.blit(player1.image, player1.rect)
                     screen.blit(player2.image, player2.rect)
 
-            draw_nick(screen, font1, name, player1.rect)
+            if NoPl_vb != 2:
+                draw_nick(screen, font1, name, player1.rect)
+
             screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT - 100))
             pygame.display.flip()
 
+    client.disconnect()
     pygame.quit()
     sys.exit()
 
