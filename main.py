@@ -27,7 +27,6 @@ spawn_points = {
 
 def load_json(filename, default):
     """Возвращает данные или default, создает файл если нужно"""
-    # Проверяем ДО открытия
     if not os.path.exists(filename) or os.path.getsize(filename) == 0:
         data = default.copy()
         os.makedirs(os.path.dirname(filename) or '.', exist_ok=True)
@@ -190,9 +189,6 @@ def main():
     level_img = pygame.image.load(f'assets/bg/{room}_bg.png').convert_alpha()
     text = font.render("E - продолжить. TAB - выход.", True, (255, 255, 255))
 
-    NoPl_vb = None
-    d = False
-
     if multiplayer:
         client = Client(host, int(port))
         client.connect()
@@ -213,11 +209,6 @@ def main():
                     if event.key == pygame.K_q:
                         player1.xy()
                         player2.xy()
-                    if event.key == pygame.K_F1:
-                        if d:
-                            d = False
-                        else:
-                            d = True
             keys = pygame.key.get_pressed()
             if keys[pygame.K_ESCAPE]:
                 running = False
@@ -253,14 +244,6 @@ def main():
             player1.update(level_mask, level_img)
             player2.update(level_mask, level_img)
 
-            if d:
-                if keys[pygame.K_1]:
-                    NoPl_vb = 1
-                elif keys[pygame.K_2]:
-                    NoPl_vb = 2
-            else:
-                NoPl_vb = 0
-
             screen.fill((100, 100, 100))
             screen.blit(level_img, (0, 0))
 
@@ -283,31 +266,17 @@ def main():
                     try:
                         if data[nick]["room"] == output[name]["room"]:
                             rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], 30, 30)
-                            if NoPl_vb == 1:
-                                screen.blit(player1.image, player1.rect)
-                            elif NoPl_vb == 2:
-                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                                draw_nick(screen, font1, nick, rect2)
-                            else:
-                                screen.blit(player1.image, player1.rect)
-                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                                draw_nick(screen, font1, nick, rect2)
+                            screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                            draw_nick(screen, font1, nick, rect2)
                         else:
-                            if NoPl_vb != 2:
-                                screen.blit(player1.image, player1.rect)
+                            screen.blit(player1.image, player1.rect)
                     except KeyError:
                         pass
             else:
-                if NoPl_vb == 1:
-                    screen.blit(player1.image, player1.rect)
-                elif NoPl_vb == 2:
-                    screen.blit(player2.image, player2.rect)
-                else:
-                    screen.blit(player1.image, player1.rect)
-                    screen.blit(player2.image, player2.rect)
+                screen.blit(player2.image, player2.rect)
 
-            if NoPl_vb != 2:
-                draw_nick(screen, font1, name, player1.rect)
+            screen.blit(player1.image, player1.rect)
+            draw_nick(screen, font1, name, player1.rect)
 
             pygame.display.flip()
 
@@ -341,31 +310,17 @@ def main():
                     try:
                         if data[nick]["room"] == output[name]["room"]:
                             rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], 30, 30)
-                            if NoPl_vb == 1:
-                                screen.blit(player1.image, player1.rect)
-                            elif NoPl_vb == 2:
-                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                                draw_nick(screen, font1, nick, rect2)
-                            else:
-                                screen.blit(player1.image, player1.rect)
-                                screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
-                                draw_nick(screen, font1, nick, rect2)
+                            screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                            draw_nick(screen, font1, nick, rect2)
                         else:
-                            if NoPl_vb != 2:
-                                screen.blit(player1.image, player1.rect)
+                            screen.blit(player1.image, player1.rect)
                     except KeyError:
                         pass
             else:
-                if NoPl_vb == 1:
-                    screen.blit(player1.image, player1.rect)
-                elif NoPl_vb == 2:
-                    screen.blit(player2.image, player2.rect)
-                else:
-                    screen.blit(player1.image, player1.rect)
-                    screen.blit(player2.image, player2.rect)
+                screen.blit(player2.image, player2.rect)
 
-            if NoPl_vb != 2:
-                draw_nick(screen, font1, name, player1.rect)
+            screen.blit(player1.image, player1.rect)
+            draw_nick(screen, font1, name, player1.rect)
 
             screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT - 100))
             pygame.display.flip()
