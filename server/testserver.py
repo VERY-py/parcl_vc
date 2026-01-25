@@ -1,7 +1,6 @@
 import socket
 import struct
 import threading
-import json
 import select
 
 HOST = 'localhost'
@@ -54,11 +53,12 @@ def console_input_handler():
         try:
             # Ждем ввод от пользователя
             cmd = input().strip()
-            if cmd.lower() in ['exit', 'quit', 'stop']:
+            cmd = cmd.split()
+            if cmd[0].lower() in ['exit', 'quit', 'stop']:
                 print("Остановка сервера...")
                 running = False
                 break
-            elif cmd.lower() == 'clients':
+            elif cmd[0].lower() == 'clients':
                 print(f"Подключенных клиентов: {len(clients)}")
                 for i, client in enumerate(clients):
                     try:
@@ -66,11 +66,10 @@ def console_input_handler():
                         print(f"  {i+1}: {addr}")
                     except:
                         print(f"  {i+1}: отключен")
-            elif cmd.lower() == 'status':
-                print(f"Сервер работает. Клиентов: {len(clients)}")
+                else:
+                    print("Неправильное число аргументов")
             else:
                 print(f"Неизвестная команда: {cmd}")
-                print("Команды: exit/quit/stop - остановка, clients - список клиентов, status - статус")
         except (EOFError, KeyboardInterrupt):
             running = False
             break
@@ -85,7 +84,6 @@ server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 server_sock.bind((HOST, PORT))
 server_sock.listen(5)
 print(f"Сервер запущен на {HOST}:{PORT}")
-print("Команды: exit/quit/stop - остановка, clients - список клиентов, status - статус")
 
 try:
     while running:

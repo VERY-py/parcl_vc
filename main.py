@@ -248,8 +248,6 @@ def main():
                     f"{name}": {
                         "x": player1.rect.x,
                         "y": player1.rect.y,
-                        "pl": player1.size_state,
-                        "rot": player1.last_direction,
                         "room": int(f"{room_x}{room_y}")
                     }
                 }
