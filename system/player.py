@@ -103,6 +103,16 @@ class Player(pygame.sprite.Sprite):
         else:
             self.on_ground = False
 
+    def new_pl_size(self, new_size):
+        old_bottom = self.rect.bottom
+        topleft = self.rect.topleft
+
+        self.image = pygame.transform.scale(self.original_image, new_size)
+        self.rect = self.image.get_rect()
+        self.rect.topleft = topleft
+        self.mask = pygame.mask.from_surface(self.image)
+        self.rect.bottom = old_bottom
+
     def update(self, level_mask, level_surface):
         keys = pygame.key.get_pressed()
 
@@ -121,14 +131,7 @@ class Player(pygame.sprite.Sprite):
             new_size = (30, 30)
 
         if self.image.get_size() != new_size:
-            old_bottom = self.rect.bottom
-            topleft = self.rect.topleft
-
-            self.image = pygame.transform.scale(self.original_image, new_size)
-            self.rect = self.image.get_rect()
-            self.rect.topleft = topleft
-            self.mask = pygame.mask.from_surface(self.image)
-            self.rect.bottom = old_bottom
+            self.new_pl_size(new_size)
 
         while level_mask.overlap(self.mask, (self.rect.x, self.rect.y)):
             self.rect.y -= 1

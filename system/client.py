@@ -45,7 +45,12 @@ class Client:
         try:
             self.sock.sendall(struct.pack('>L', file_size))
             self.sock.sendall(json_data)
+            return False
         except ConnectionRefusedError:
             print("Сервер не активен или неправильное подключение")
+            return True
         except socket.timeout:
             print("Нет доступа к интернету")
+            return True
+        except:
+            return True

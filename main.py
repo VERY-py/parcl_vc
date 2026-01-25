@@ -25,6 +25,15 @@ spawn_points = {
     "Гора": [(3, 0), (1124, 807)],
 }
 
+def get_player_rect(x, y, size_state):
+    """Возвращает pygame.Rect в зависимости от size_state"""
+    if size_state == 1:
+        return 45, 15
+    elif size_state == 2:
+        return 15, 45
+    else:
+        return 30, 30
+
 def load_json(filename, default):
     """Возвращает данные или default, создает файл если нужно"""
     if not os.path.exists(filename) or os.path.getsize(filename) == 0:
@@ -184,7 +193,18 @@ def main():
     level_img = pygame.image.load(f'assets/bg/{room}_bg.png').convert_alpha()
     text = font.render("E - продолжить. TAB - выход.", True, (255, 255, 255))
 
+    st = {
+    "": {
+        "x": 0,
+        "y": 0,
+        "room": 00,
+        "pl": 0
+         }
+    }
+
     if multiplayer:
+        with open('json/input_info.json', 'w', encoding='utf-8') as f:
+            json.dump(st, f, indent=4, ensure_ascii=False)
         client = Client(host, int(port))
         try:
             client.connect()
@@ -248,14 +268,15 @@ def main():
                     f"{name}": {
                         "x": player1.rect.x,
                         "y": player1.rect.y,
-                        "room": int(f"{room_x}{room_y}")
+                        "room": int(f"{room_x}{room_y}"),
+                        "pl" : player1.size_state
                     }
                 }
                 with open('json/output_info.json', 'w', encoding='utf-8') as f:
                     json.dump(output, f, indent=4, ensure_ascii=False)
-                try:
-                    client.send_to_server('json/output_info.json')
-                except ConnectionResetError:
+
+                c = client.send_to_server('json/output_info.json')
+                if c:
                     running = False
                     stop = True
                 data = load_json('json/input_info.json', {"nicks": {}})
@@ -263,8 +284,10 @@ def main():
                 for nick in data.keys():
                     try:
                         if data[nick]["room"] == output[name]["room"]:
-                            rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], 30, 30)
-                            screen.blit(player2.image, (data[nick]["x"], data[nick]["y"]))
+                            crd = get_player_rect(data[nick]["x"], data[nick]["y"], data[nick]["pl"])
+                            player2.new_pl_size(crd)
+                            rect2 = pygame.Rect(data[nick]["x"], data[nick]["y"], player2.rect.width, player2.rect.height)
+                            screen.blit(player2.image, rect2)
                             draw_nick(screen, font1, nick, rect2)
                         else:
                             screen.blit(player1.image, player1.rect)
@@ -427,7 +450,7 @@ if __name__ == '__main__':
             messagebox.showerror("Ошибка", "Выберите стартовую локацию.")
             return
 
-        if not name:
+        if not name and multiplayer:
             messagebox.showerror("Ошибка", "Введите имя.")
             return
 
